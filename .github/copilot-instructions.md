@@ -16,10 +16,5 @@ Project context Copilot should apply to every session in this repository.
 
 ## Persistence and hydration rules
 
-<!-- TODO (Step 2): add the two project rules this app depends on.
-     Replace this TODO with concrete guidance covering:
-       1. how bookmarks are persisted in the browser, and
-       2. where that browser-only code is allowed to run so the
-          static build never touches browser APIs. -->
-
-_TODO: complete the persistence and hydration rules above._
+- Persistence: bookmarks are stored in the browser using `localStorage`. Save and load the bookmark list (original URL, short slug, title, and tags) from `localStorage` so bookmarks persist locally on this machine with no account or server.
+- Hydration: browser-only code must run behind a client-side boundary so Astro's static build never touches `localStorage` during SSR. Use Astro's `client:load` directive (or an inline `<script>`) for any component or code that reads or writes `localStorage`.
