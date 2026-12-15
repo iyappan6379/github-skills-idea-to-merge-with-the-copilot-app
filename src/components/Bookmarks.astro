@@ -26,7 +26,7 @@
 </form>
 
 <p class="hint">
-  Paste a URL and select <strong>Add bookmark</strong> to generate its short <code>mona/&lt;slug&gt;</code> link.
+  Paste a URL and select <strong>Add bookmark</strong> to generate its short <code>mona-&lt;slug&gt;</code> link.
 </p>
 
 <p id="empty-state" class="empty">No bookmarks yet — add your first link above.</p>
@@ -36,7 +36,9 @@
   <button id="clear-all" type="button" class="clear">Clear all</button>
 </div>
 
-<ul id="bookmarks" class="bookmarks"></ul>
+<ul id="bookmark-list" aria-label="Saved bookmarks" aria-live="polite">
+  <!-- Bookmarks render here in the browser. -->
+</ul>
 
 <script>
   // Client-side only: this script runs in the browser behind Astro's
@@ -50,7 +52,7 @@
 
   const form = document.querySelector<HTMLFormElement>("#add-bookmark");
   const input = document.querySelector<HTMLInputElement>("#url");
-  const list = document.querySelector<HTMLUListElement>("#bookmarks");
+  const list = document.querySelector<HTMLUListElement>("#bookmark-list");
   const emptyState = document.querySelector<HTMLElement>("#empty-state");
   const listHeader = document.querySelector<HTMLElement>("#list-header");
   const clearAll = document.querySelector<HTMLButtonElement>("#clear-all");
@@ -78,11 +80,11 @@
 
   function makeSlug(): string {
     const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
-    let slug = "";
-    for (let i = 0; i < 6; i += 1) {
-      slug += alphabet[Math.floor(Math.random() * alphabet.length)];
+    let suffix = "";
+    for (let i = 0; i < 4; i += 1) {
+      suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
     }
-    return slug;
+    return "mona-" + suffix;
   }
 
   function uniqueSlug(bookmarks: Bookmark[]): string {
@@ -103,33 +105,31 @@
       const item = document.createElement("li");
       item.className = "bookmark";
 
-      const short = document.createElement("a");
-      short.className = "short";
-      short.href = bookmark.url;
-      short.target = "_blank";
-      short.rel = "noreferrer";
-      short.textContent = "mona/" + bookmark.slug;
-
       const original = document.createElement("a");
-      original.className = "original";
+      original.className = "url";
       original.href = bookmark.url;
       original.target = "_blank";
       original.rel = "noreferrer";
       original.textContent = bookmark.url;
 
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "delete";
-      remove.textContent = "Delete";
-      remove.addEventListener("click", () => {
-        const remaining = loadBookmarks().filter(
-          (saved) => saved.slug !== bookmark.slug,
-        );
-        saveBookmarks(remaining);
-        render(remaining);
+      const slug = document.createElement("span");
+      slug.className = "slug";
+      slug.textContent = bookmark.slug;
+
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "copy";
+      copy.textContent = "Copy";
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(bookmark.slug);
+          copy.textContent = "Copied";
+        } catch {
+          copy.textContent = bookmark.slug;
+        }
       });
 
-      item.append(short, original, remove);
+      item.append(original, slug, copy);
       list.append(item);
     }
   }
@@ -139,9 +139,8 @@
 
   form?.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (!input) return;
+    if (!input || !input.value.trim()) return;
     const url = normalizeUrl(input.value);
-    if (!input.value.trim()) return;
     bookmarks = loadBookmarks();
     bookmarks.unshift({ slug: uniqueSlug(bookmarks), url });
     saveBookmarks(bookmarks);
@@ -151,8 +150,8 @@
   });
 
   clearAll?.addEventListener("click", () => {
+    if (!window.confirm("Remove every saved bookmark?")) return;
     bookmarks = [];
-    saveBookmarks(bookmarks);
     localStorage.removeItem(STORAGE_KEY);
     render(bookmarks);
   });
@@ -211,13 +210,13 @@
   }
 
   .clear,
-  .delete {
+  .copy {
     background: #f6f8fa;
     color: #24292f;
     border: 1px solid #d0d7de;
   }
 
-  .bookmarks {
+  #bookmark-list {
     display: grid;
     gap: 0.75rem;
     list-style: none;
@@ -234,12 +233,16 @@
     border-radius: 0.5rem;
   }
 
-  .short {
-    font-weight: 700;
-  }
-
-  .original {
+  .url {
     flex: 1 1 16rem;
     overflow-wrap: anywhere;
+  }
+
+  .slug {
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: #ddf4ff;
+    font-family: monospace;
+    font-weight: 700;
   }
 </style>
